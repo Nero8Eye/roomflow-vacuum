@@ -1,0 +1,14 @@
+{
+  "domain": "roomflow_vacuum",
+  "name": "RoomFlow Vacuum",
+  "after_dependencies": ["vacuum", "notify", "person"],
+  "codeowners": ["@Nero8Eye"],
+  "config_flow": true,
+  "dependencies": ["http", "frontend", "panel_custom"],
+  "documentation": "https://github.com/Nero8Eye/roomflow-vacuum",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Nero8Eye/roomflow-vacuum/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

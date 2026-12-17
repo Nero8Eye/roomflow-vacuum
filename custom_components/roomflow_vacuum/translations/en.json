@@ -1,0 +1,160 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "RoomFlow Vacuum",
+        "description": "Set up RoomFlow Vacuum. Robots, rooms and quiet times are configured in the RoomFlow Vacuum panel afterwards."
+      }
+    },
+    "abort": {
+      "already_configured": "RoomFlow Vacuum is already set up."
+    }
+  },
+  "entity": {
+    "switch": {
+      "planning": {
+        "name": "Automatic planning"
+      },
+      "skip_today": {
+        "name": "Not needed today"
+      }
+    },
+    "sensor": {
+      "room_state": {
+        "name": "Cleaning state",
+        "state": {
+          "cleaning": "Cleaning",
+          "done": "Done today",
+          "skipped": "Not needed today",
+          "not_due": "Not due",
+          "quiet": "Quiet time",
+          "occupied": "Occupied",
+          "unreachable": "Unreachable",
+          "due": "Due"
+        }
+      },
+      "last_cleaned": {
+        "name": "Last cleaned"
+      },
+      "robot_state": {
+        "name": "Planner",
+        "state": {
+          "off": "Off",
+          "outside_window": "Outside window",
+          "waiting": "Waiting",
+          "cleaning": "Cleaning",
+          "quiet": "Quiet time",
+          "problem": "Problem",
+          "done": "All done",
+          "busy": "Busy",
+          "unavailable": "Unavailable"
+        }
+      }
+    },
+    "select": {
+      "plan_mode": {
+        "name": "Planning mode",
+        "state": {
+          "off": "Off",
+          "window": "One run in the window",
+          "opportunistic": "Room by room when free"
+        }
+      }
+    },
+    "button": {
+      "clean_now": {
+        "name": "Clean now"
+      },
+      "mark_cleaned": {
+        "name": "Mark as cleaned"
+      },
+      "clean_due": {
+        "name": "Clean due rooms now"
+      },
+      "acknowledge": {
+        "name": "Acknowledge problem"
+      }
+    },
+    "binary_sensor": {
+      "quiet_active": {
+        "name": "Quiet time"
+      },
+      "problem": {
+        "name": "Problem"
+      },
+      "maintenance": {
+        "name": "Maintenance due"
+      }
+    }
+  },
+  "services": {
+    "clean_rooms": {
+      "name": "Clean rooms",
+      "description": "Cleans the given rooms now, regardless of presence and quiet times.",
+      "fields": {
+        "area_id": {
+          "name": "Rooms",
+          "description": "Areas to clean, in this order."
+        },
+        "robot_id": {
+          "name": "Robot",
+          "description": "Optional robot id; otherwise the responsible robot is used."
+        }
+      }
+    },
+    "clean_due": {
+      "name": "Clean due rooms",
+      "description": "Cleans all due rooms of a robot now.",
+      "fields": {
+        "robot_id": {
+          "name": "Robot",
+          "description": "Robot id as shown in the panel."
+        }
+      }
+    },
+    "set_skip": {
+      "name": "Not needed today",
+      "description": "Marks rooms as not needed today (resets at midnight).",
+      "fields": {
+        "area_id": {
+          "name": "Rooms",
+          "description": "Areas to mark."
+        },
+        "skip": {
+          "name": "Skip",
+          "description": "Off removes the mark again."
+        }
+      }
+    },
+    "mark_cleaned": {
+      "name": "Mark as cleaned",
+      "description": "Records rooms as cleaned now.",
+      "fields": {
+        "area_id": {
+          "name": "Rooms",
+          "description": "Areas to mark."
+        }
+      }
+    },
+    "reset_rooms": {
+      "name": "Reset rooms",
+      "description": "Forgets the last cleaning so the rooms become due again.",
+      "fields": {
+        "area_id": {
+          "name": "Rooms",
+          "description": "Areas to reset."
+        }
+      }
+    },
+    "acknowledge": {
+      "name": "Acknowledge problem",
+      "description": "Clears a robot problem so the planner uses it again today.",
+      "fields": {
+        "robot_id": {
+          "name": "Robot",
+          "description": "Robot id as shown in the panel."
+        }
+      }
+    }
+  }
+}

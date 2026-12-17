@@ -1,0 +1,160 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "RoomFlow Vacuum",
+        "description": "RoomFlow Vacuum einrichten. Roboter, Räume und Ruhezeiten werden danach im Panel RoomFlow Vacuum eingestellt."
+      }
+    },
+    "abort": {
+      "already_configured": "RoomFlow Vacuum ist bereits eingerichtet."
+    }
+  },
+  "entity": {
+    "switch": {
+      "planning": {
+        "name": "Automatische Planung"
+      },
+      "skip_today": {
+        "name": "Heute nicht nötig"
+      }
+    },
+    "sensor": {
+      "room_state": {
+        "name": "Reinigungsstatus",
+        "state": {
+          "cleaning": "Wird gereinigt",
+          "done": "Heute erledigt",
+          "skipped": "Heute nicht nötig",
+          "not_due": "Nicht fällig",
+          "quiet": "Ruhezeit",
+          "occupied": "Besetzt",
+          "unreachable": "Nicht erreichbar",
+          "due": "Fällig"
+        }
+      },
+      "last_cleaned": {
+        "name": "Zuletzt gereinigt"
+      },
+      "robot_state": {
+        "name": "Planung",
+        "state": {
+          "off": "Aus",
+          "outside_window": "Ausserhalb Zeitfenster",
+          "waiting": "Wartet",
+          "cleaning": "Reinigt",
+          "quiet": "Ruhezeit",
+          "problem": "Problem",
+          "done": "Alles erledigt",
+          "busy": "Beschäftigt",
+          "unavailable": "Nicht verfügbar"
+        }
+      }
+    },
+    "select": {
+      "plan_mode": {
+        "name": "Planungsmodus",
+        "state": {
+          "off": "Aus",
+          "window": "Ein Durchgang im Zeitfenster",
+          "opportunistic": "Raum für Raum, sobald frei"
+        }
+      }
+    },
+    "button": {
+      "clean_now": {
+        "name": "Jetzt reinigen"
+      },
+      "mark_cleaned": {
+        "name": "Als gereinigt markieren"
+      },
+      "clean_due": {
+        "name": "Fällige Räume jetzt reinigen"
+      },
+      "acknowledge": {
+        "name": "Problem quittieren"
+      }
+    },
+    "binary_sensor": {
+      "quiet_active": {
+        "name": "Ruhezeit"
+      },
+      "problem": {
+        "name": "Problem"
+      },
+      "maintenance": {
+        "name": "Wartung fällig"
+      }
+    }
+  },
+  "services": {
+    "clean_rooms": {
+      "name": "Räume reinigen",
+      "description": "Reinigt die angegebenen Räume sofort, unabhängig von Anwesenheit und Ruhezeiten.",
+      "fields": {
+        "area_id": {
+          "name": "Räume",
+          "description": "Zu reinigende Bereiche in dieser Reihenfolge."
+        },
+        "robot_id": {
+          "name": "Roboter",
+          "description": "Optionale Roboter-ID; sonst der zuständige Roboter."
+        }
+      }
+    },
+    "clean_due": {
+      "name": "Fällige Räume reinigen",
+      "description": "Reinigt jetzt alle fälligen Räume eines Roboters.",
+      "fields": {
+        "robot_id": {
+          "name": "Roboter",
+          "description": "Roboter-ID wie im Panel angezeigt."
+        }
+      }
+    },
+    "set_skip": {
+      "name": "Heute nicht nötig",
+      "description": "Markiert Räume für heute als nicht nötig (wird um Mitternacht zurückgesetzt).",
+      "fields": {
+        "area_id": {
+          "name": "Räume",
+          "description": "Zu markierende Bereiche."
+        },
+        "skip": {
+          "name": "Auslassen",
+          "description": "Aus entfernt die Markierung wieder."
+        }
+      }
+    },
+    "mark_cleaned": {
+      "name": "Als gereinigt markieren",
+      "description": "Erfasst Räume als jetzt gereinigt.",
+      "fields": {
+        "area_id": {
+          "name": "Räume",
+          "description": "Zu markierende Bereiche."
+        }
+      }
+    },
+    "reset_rooms": {
+      "name": "Räume zurücksetzen",
+      "description": "Vergisst die letzte Reinigung, damit die Räume wieder fällig sind.",
+      "fields": {
+        "area_id": {
+          "name": "Räume",
+          "description": "Zurückzusetzende Bereiche."
+        }
+      }
+    },
+    "acknowledge": {
+      "name": "Problem quittieren",
+      "description": "Löscht ein Roboter-Problem, damit die Planung ihn heute wieder nutzt.",
+      "fields": {
+        "robot_id": {
+          "name": "Roboter",
+          "description": "Roboter-ID wie im Panel angezeigt."
+        }
+      }
+    }
+  }
+}

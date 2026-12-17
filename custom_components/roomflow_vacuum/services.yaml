@@ -1,0 +1,57 @@
+clean_rooms:
+  fields:
+    area_id:
+      required: true
+      selector:
+        area:
+          multiple: true
+    robot_id:
+      required: false
+      example: robot_1
+      selector:
+        text:
+
+clean_due:
+  fields:
+    robot_id:
+      required: true
+      example: robot_1
+      selector:
+        text:
+
+set_skip:
+  fields:
+    area_id:
+      required: true
+      selector:
+        area:
+          multiple: true
+    skip:
+      required: false
+      default: true
+      selector:
+        boolean:
+
+mark_cleaned:
+  fields:
+    area_id:
+      required: true
+      selector:
+        area:
+          multiple: true
+
+reset_rooms:
+  fields:
+    area_id:
+      required: true
+      selector:
+        area:
+          multiple: true
+
+acknowledge:
+  fields:
+    robot_id:
+      required: true
+      example: robot_1
+      selector:
+        text:
