@@ -6,14 +6,18 @@ and executes the returned decisions. That keeps the rules easy to test.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
+from statistics import median
 
 from .config import Config, QuietRule, Robot, Room, robot_for_room
 from .const import (
+    DURATION_SAMPLES,
+    MIN_DONE_SECONDS,
     PLAN_OFF,
     PLAN_OPPORTUNISTIC,
     PLAN_WINDOW,
+    QUIET_FIT_BUFFER_MINUTES,
     QUIET_KIND_ENTITY,
     QUIET_KIND_TIME,
     ROBOT_BUSY,
@@ -34,6 +38,7 @@ from .const import (
     ROOM_SKIPPED,
     ROOM_UNREACHABLE,
     SCOPE_ALL,
+    UNKNOWN_ROOM_MINUTES,
     VACUUM_DOCKED,
 )
 
@@ -56,6 +61,8 @@ class RoomRecord:
     last_cleaned: datetime | None = None
     last_source: str = ""
     skip_date: date | None = None
+    # Measured cleaning times in seconds per cleaning mode ("" = mode not known), newest last.
+    durations: dict[str, tuple[float, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -83,6 +90,8 @@ class Snapshot:
     active_quiet: tuple[QuietRule, ...]
     robots: dict[str, RobotLive]
     cleaning_rooms: frozenset[str] = frozenset()
+    durations: dict[str, float | None] = field(default_factory=dict)  # expected seconds per room
+    upcoming_quiet: tuple[tuple[QuietRule, datetime], ...] = ()  # rules not active yet and their start
 
 
 @dataclass
@@ -95,6 +104,7 @@ class RoomStatus:
     last_cleaned: datetime | None = None
     last_source: str = ""
     next_due: date | None = None
+    detail: str = ""  # e.g. the name of the quiet time a room does not fit before
 
 
 @dataclass(frozen=True)
@@ -182,6 +192,59 @@ def quiet_rule_for(rules: tuple[QuietRule, ...], area_id: str) -> QuietRule | No
     return None
 
 
+def next_time_rule_start(rule: QuietRule, now: datetime) -> datetime | None:
+    """The next start of a time rule within the coming two days, or None."""
+    if not rule.enabled or rule.kind != QUIET_KIND_TIME or not rule.weekdays:
+        return None
+    base = now.replace(second=0, microsecond=0)
+    for offset in range(3):
+        day = base + timedelta(days=offset)
+        start = day.replace(hour=rule.start // 60, minute=rule.start % 60)
+        if start > now and start.weekday() in rule.weekdays:
+            return start
+    return None
+
+
+# ------------------------------------------------------------------ cleaning durations
+
+
+def duration_key(mode: str) -> str:
+    """Storage key of a cleaning mode (the empty key collects runs with an unknown mode)."""
+    return mode or ""
+
+
+def add_sample(record: RoomRecord, mode: str, seconds: float, reset: bool = False) -> RoomRecord:
+    """Return the record with a new measured duration; a calibration (reset) replaces older ones."""
+    key = duration_key(mode)
+    old = () if reset else record.durations.get(key, ())
+    samples = (*old, round(float(seconds), 1))[-DURATION_SAMPLES:]
+    return replace(record, durations={**record.durations, key: samples})
+
+
+def learned_seconds(record: RoomRecord, mode: str) -> tuple[float | None, int]:
+    """Median of the measured durations for a mode and the number of samples behind it."""
+    samples = record.durations.get(duration_key(mode), ())
+    if not samples:
+        return None, 0
+    return float(median(samples)), len(samples)
+
+
+def expected_seconds(room: Room, record: RoomRecord, mode: str) -> float | None:
+    """How long a room usually takes: the manual value if set, otherwise the learned median."""
+    if room.duration_minutes:
+        return room.duration_minutes * 60.0
+    value, _count = learned_seconds(record, mode)
+    return value
+
+
+def done_threshold(room: Room, record: RoomRecord, mode: str, fallback: float) -> float:
+    """Seconds a robot must spend in a room before it counts as cleaned."""
+    expected = expected_seconds(room, record, mode)
+    if expected is None:
+        return fallback
+    return max(MIN_DONE_SECONDS, expected * room.done_percent / 100)
+
+
 # ------------------------------------------------------------------ due logic
 
 
@@ -262,6 +325,44 @@ def _choose_job(robot: Robot, live: RobotLive, rooms: list[Room], snapshot: Snap
     mode = on_floor[0].mode
     group = tuple(r.id for r in on_floor if r.mode == mode)
     return Job(robot_id=robot.id, rooms=group, floor_id=floor, mode=mode)
+
+
+def _quiet_start_for(snapshot: Snapshot, area_id: str) -> tuple[datetime, QuietRule] | None:
+    """The earliest upcoming quiet time that covers an area."""
+    best: tuple[datetime, QuietRule] | None = None
+    for rule, start in snapshot.upcoming_quiet:
+        if rule.action == "continue":
+            continue
+        if rule.scope == SCOPE_ALL or area_id in rule.rooms:
+            if best is None or start < best[0]:
+                best = (start, rule)
+    return best
+
+
+def fit_before_quiet(job: Job, snapshot: Snapshot) -> tuple[Job | None, dict[str, str]]:
+    """Drop the rooms of a job that would still be cleaned when a quiet time starts.
+
+    Rooms are taken in job order; a room fits when the run up to and including it ends
+    (plus a small buffer) before the next quiet time that covers it. Rooms without a known
+    duration count with a default. Returns the trimmed job (None if empty) and the dropped
+    rooms with the name of the quiet time they collide with.
+    """
+    elapsed = 0.0
+    kept: list[str] = []
+    dropped: dict[str, str] = {}
+    buffer = QUIET_FIT_BUFFER_MINUTES * 60
+    for area_id in job.rooms:
+        seconds = snapshot.durations.get(area_id) or UNKNOWN_ROOM_MINUTES * 60.0
+        limit = _quiet_start_for(snapshot, area_id)
+        end = snapshot.now + timedelta(seconds=elapsed + seconds + buffer)
+        if limit is not None and end > limit[0]:
+            dropped[area_id] = limit[1].name
+            continue
+        kept.append(area_id)
+        elapsed += seconds
+    if not kept:
+        return None, dropped
+    return replace(job, rooms=tuple(kept)), dropped
 
 
 def plan(snapshot: Snapshot) -> Plan:
@@ -379,6 +480,16 @@ def plan(snapshot: Snapshot) -> Plan:
             else:
                 result.state = ROBOT_WAITING
                 result.reason = "occupied" if waiting_by_robot[robot.id] else "unreachable"
+
+        if result.job is not None and snapshot.upcoming_quiet:
+            result.job, dropped = fit_before_quiet(result.job, snapshot)
+            for area_id, rule_name in dropped.items():
+                room_status[area_id].state = ROOM_QUIET
+                room_status[area_id].reason = "before_quiet"
+                room_status[area_id].detail = rule_name
+            if result.job is None:
+                result.state = ROBOT_QUIET
+                result.reason = "before_quiet"
 
     return Plan(rooms=room_status, robots=robot_status)
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "roomflow_vacuum"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 STORAGE_KEY = "roomflow_vacuum.config"
 STATE_STORAGE_KEY = "roomflow_vacuum.state"
@@ -82,6 +82,7 @@ SOURCE_PLANNER = "planner"
 SOURCE_MANUAL = "manual"
 SOURCE_EXTERNAL = "external"
 SOURCE_MARKED = "marked"
+SOURCE_CALIBRATION = "calibration"
 
 # Home Assistant vacuum activities.
 VACUUM_CLEANING = "cleaning"
@@ -114,3 +115,11 @@ MAP_SWITCH_DELAY = 20
 # Seconds a robot must stay at or on its way to the dock before a job counts as finished.
 # Robots that wash their mop mid-run report "docked" or "returning" for a while and then continue.
 END_SETTLE_SECONDS = 180
+
+# Learned cleaning durations.
+DEFAULT_DONE_PERCENT = 80  # share of the usual duration after which a room counts as cleaned
+DURATION_SAMPLES = 5  # measured runs kept per room and cleaning mode
+MIN_DONE_SECONDS = 30  # a room never counts as cleaned after less time than this
+MIN_SAMPLE_SECONDS = 30  # shorter measurements are ignored (passing through, aborted)
+UNKNOWN_ROOM_MINUTES = 10  # assumed duration of a room without a known duration
+QUIET_FIT_BUFFER_MINUTES = 5  # margin between the expected end of a run and an upcoming quiet time

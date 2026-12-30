@@ -57,6 +57,8 @@ const CARD_STYLES = `
   button.on { color: var(--primary-color); }
   button.text { border-radius: 8px; border: 1px solid var(--divider-color); padding: 4px 10px; font: inherit; font-size: 13px; }
   .empty { color: var(--secondary-text-color); padding: 12px 0; }
+  .progress { height: 4px; border-radius: 2px; background: var(--divider-color); overflow: hidden; margin-top: 4px; }
+  .progress span { display: block; height: 100%; background: var(--primary-color); }
 `;
 
 class RoomFlowVacuumCard extends HTMLElement {
@@ -145,6 +147,14 @@ class RoomFlowVacuumCard extends HTMLElement {
     return this._t("daysAgo", { n: diff });
   }
 
+  _subline(room) {
+    const parts = [this._t(`room.${room.state}`)];
+    if (room.state === "cleaning" && typeof room.progress === "number") parts.push(`${room.progress} %`);
+    else parts.push(`${this._t("last")} ${this._ago(room.last_cleaned)}`);
+    if (room.expected_minutes && room.state !== "done") parts.push(`≈ ${Math.round(room.expected_minutes)} min`);
+    return parts.join(" · ");
+  }
+
   _el(tag, props = {}, ...children) {
     const el = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -212,7 +222,10 @@ class RoomFlowVacuumCard extends HTMLElement {
             "div",
             { class: "info" },
             this._el("div", { class: "name" }, room.name),
-            this._el("div", { class: "sub" }, `${this._t(`room.${room.state}`)} · ${this._t("last")} ${this._ago(room.last_cleaned)}`),
+            this._el("div", { class: "sub" }, this._subline(room)),
+            room.state === "cleaning" && typeof room.progress === "number"
+              ? this._el("div", { class: "progress" }, this._el("span", { style: `width:${room.progress}%` }))
+              : null,
           ),
           this._el(
             "button",

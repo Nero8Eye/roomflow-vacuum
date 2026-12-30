@@ -32,6 +32,7 @@ _SCHEMA_ROOMS = vol.Schema({vol.Required("area_id"): _AREAS, vol.Optional("robot
 _SCHEMA_ROBOT = vol.Schema({vol.Required("robot_id"): cv.string})
 _SCHEMA_SKIP = vol.Schema({vol.Required("area_id"): _AREAS, vol.Optional("skip", default=True): cv.boolean})
 _SCHEMA_AREAS = vol.Schema({vol.Required("area_id"): _AREAS})
+_SCHEMA_AREA = vol.Schema({vol.Required("area_id"): cv.string})
 
 
 def get_manager(hass: HomeAssistant) -> RoomFlowVacuumManager | None:
@@ -81,6 +82,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def reset_rooms(call: ServiceCall) -> None:
         await _require_manager(hass).async_reset_rooms(call.data["area_id"])
 
+    async def calibrate_room(call: ServiceCall) -> ServiceResponse:
+        skipped = await _require_manager(hass).async_calibrate(call.data["area_id"])
+        return {"not_started": skipped}
+
+    async def forget_durations(call: ServiceCall) -> None:
+        await _require_manager(hass).async_forget_durations(call.data["area_id"])
+
     async def acknowledge(call: ServiceCall) -> None:
         await _require_manager(hass).async_acknowledge(call.data["robot_id"])
 
@@ -94,6 +102,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, "mark_cleaned", mark_cleaned, schema=_SCHEMA_AREAS)
     hass.services.async_register(DOMAIN, "reset_rooms", reset_rooms, schema=_SCHEMA_AREAS)
     hass.services.async_register(DOMAIN, "acknowledge", acknowledge, schema=_SCHEMA_ROBOT)
+    hass.services.async_register(
+        DOMAIN, "calibrate_room", calibrate_room, schema=_SCHEMA_AREA, supports_response=SupportsResponse.OPTIONAL
+    )
+    hass.services.async_register(DOMAIN, "forget_durations", forget_durations, schema=_SCHEMA_AREAS)
     return True
 
 

@@ -73,6 +73,9 @@
       },
       "acknowledge": {
         "name": "Problem quittieren"
+      },
+      "calibrate": {
+        "name": "Kalibrieren"
       }
     },
     "binary_sensor": {
@@ -153,6 +156,26 @@
         "robot_id": {
           "name": "Roboter",
           "description": "Roboter-ID wie im Panel angezeigt."
+        }
+      }
+    },
+    "calibrate_room": {
+      "name": "Raum kalibrieren",
+      "description": "Reinigt den Raum allein und merkt sich, wie lange es gedauert hat (ersetzt gelernte Werte).",
+      "fields": {
+        "area_id": {
+          "name": "Raum",
+          "description": "Zu kalibrierender Bereich."
+        }
+      }
+    },
+    "forget_durations": {
+      "name": "Gelernte Dauer löschen",
+      "description": "Löscht die gemessenen Reinigungszeiten der Räume.",
+      "fields": {
+        "area_id": {
+          "name": "Räume",
+          "description": "Bereiche, deren Werte gelöscht werden."
         }
       }
     }

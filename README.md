@@ -55,6 +55,20 @@ verschiedenen Reinigungsmodi werden in getrennten Durchgängen gereinigt.
 Ein Raum gilt als gereinigt, wenn ein Auftrag normal endet oder der Roboter laut Sensor «Aktueller Raum» mindestens
 die eingestellte Zeit im Raum war. So zählen auch Reinigungen über die App oder einen Taster.
 
+## Reinigungsdauer und Kalibrierung
+
+- **Kalibrieren** (Knopf im Raum-Editor oder Taste «Kalibrieren» pro Raum): reinigt nur diesen Raum und misst, wie lange
+  der Roboter dort aktiv gereinigt hat. Pausen und Moppwaschen an der Station zählen nicht. Der Wert ersetzt die
+  bisherigen Werte des Raums für diesen Reinigungsmodus. Abgebrochene Läufe werden verworfen.
+- **Lernen**: Jede normal beendete Reinigung (auch über App oder Taster) liefert neue Werte. Gespeichert wird der Median
+  der letzten 5 Läufe, getrennt nach Reinigungsmodus.
+- **Feste Dauer**: Statt des gelernten Werts kann pro Raum eine Dauer in Minuten eingetragen werden.
+- **Erledigt ab**: Ein Raum gilt als gereinigt, sobald der Roboter einen Anteil seiner üblichen Dauer darin war
+  (Standard 80 %). Ohne bekannte Dauer gilt die Mindestzeit des Roboters.
+- **Vor Ruhezeiten**: Die Planung startet nur Räume, deren Reinigung samt 5 Minuten Reserve vor der nächsten Ruhezeit
+  fertig wird (feste Uhrzeiten und Prognosen wie «Nächster Schlaf»). Räume ohne bekannte Dauer zählen mit 10 Minuten.
+- Ohne Sensor «Aktueller Raum» wird nur aus Einzelraum-Reinigungen gelernt (gesamte Reinigungszeit).
+
 ## Überwachung
 
 - Bestätigt der Roboter den Start nicht, stoppt er kurz nach dem Start oder steht er still, wird nach einer Minute
@@ -68,12 +82,13 @@ die eingestellte Zeit im Raum war. So zählen auch Reinigungen über die App ode
 | --- | --- |
 | Schalter «Automatische Planung» | Integration |
 | Binärsensor «Ruhezeit» | Integration |
-| Sensor «Reinigungsstatus», Sensor «Zuletzt gereinigt», Schalter «Heute nicht nötig», Tasten «Jetzt reinigen» und «Als gereinigt markieren» | Raum |
+| Sensor «Reinigungsstatus» (mit erwarteter Dauer und Fortschritt), Sensor «Zuletzt gereinigt», Schalter «Heute nicht nötig», Tasten «Jetzt reinigen», «Als gereinigt markieren» und «Kalibrieren» | Raum |
 | Sensor «Planung», Auswahl «Planungsmodus», Tasten «Fällige Räume jetzt reinigen» und «Problem quittieren», Binärsensoren «Problem» und «Wartung fällig» | Roboter |
 
 ## Aktionen
 
-`roomflow_vacuum.clean_rooms`, `clean_due`, `set_skip`, `mark_cleaned`, `reset_rooms`, `acknowledge`.
+`roomflow_vacuum.clean_rooms`, `clean_due`, `set_skip`, `mark_cleaned`, `reset_rooms`, `acknowledge`,
+`calibrate_room`, `forget_durations`.
 
 Beispiel Hue-Taster:
 

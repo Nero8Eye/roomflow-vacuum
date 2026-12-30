@@ -197,3 +197,76 @@ async def test_mop_wash_mid_run_does_not_end_job(hass: HomeAssistant, setup):
     job = manager.status()["robots"]["s7"]["job"]
     assert job is not None and job["phase"] == "running"
     assert manager.status()["rooms"][kitchen]["state"] != "done"
+
+
+async def _run_room(hass, manager, start, room_name, minutes, calibrate=False, area=None):
+    """Simulate a single-room run that cleans for the given minutes and returns to the dock."""
+    if calibrate:
+        await manager.async_calibrate(area)
+    else:
+        await manager.async_clean_rooms([area])
+    hass.states.async_set(ROOM_SENSOR, room_name, {"options": ["Küche", "Gang OG1", "Badezimmer"]})
+    hass.states.async_set(VACUUM, "cleaning", {"supported_features": FEATURES})
+    seconds = 0
+    while seconds <= minutes * 60:
+        with patch("homeassistant.util.dt.now", return_value=start + timedelta(seconds=seconds)):
+            await manager.async_evaluate()
+        seconds += 10
+    hass.states.async_set(VACUUM, "docked", {"supported_features": FEATURES})
+    for extra in (10, 200):
+        with patch("homeassistant.util.dt.now", return_value=start + timedelta(seconds=seconds + extra)):
+            await manager.async_evaluate()
+    return start + timedelta(seconds=seconds + 200)
+
+
+async def test_calibration_learns_and_replaces(hass: HomeAssistant, setup):
+    manager = setup["manager"]
+    bath = setup["areas"]["Badezimmer Klein"]
+    now = dt_util.now()
+    end = await _run_room(hass, manager, now, "Badezimmer", 6, area=bath)
+    room = manager.status()["rooms"][bath]
+    assert room["samples"] == 1
+    assert 5.5 <= room["learned_minutes"] <= 6.5
+    assert room["duration_source"] == "learned"
+
+    end = await _run_room(hass, manager, end + timedelta(hours=1), "Badezimmer", 9, area=bath)
+    assert manager.status()["rooms"][bath]["samples"] == 2
+
+    await _run_room(hass, manager, end + timedelta(hours=1), "Badezimmer", 4, calibrate=True, area=bath)
+    room = manager.status()["rooms"][bath]
+    assert room["samples"] == 1
+    assert 3.5 <= room["learned_minutes"] <= 4.5
+    log = manager.status()["robots"]["s7"]["log"]
+    assert any(entry["code"] == "calibrated" for entry in log)
+
+
+async def test_learned_duration_raises_done_threshold(hass: HomeAssistant, setup):
+    manager = setup["manager"]
+    bath = setup["areas"]["Badezimmer Klein"]
+    raw = dict(manager.user_config)
+    raw["rooms"] = {**raw["rooms"], bath: {**raw["rooms"][bath], "duration_minutes": 5, "done_percent": 80}}
+    await manager.async_save_user_config(raw)
+    now = dt_util.now()
+    hass.states.async_set(VACUUM, "cleaning", {"supported_features": FEATURES})
+    hass.states.async_set(ROOM_SENSOR, "Badezimmer", {"options": ["Küche", "Gang OG1", "Badezimmer"]})
+    # 60 seconds passed the old 30-second minimum but not 80 % of 5 minutes.
+    for seconds in range(0, 70, 10):
+        with patch("homeassistant.util.dt.now", return_value=now + timedelta(seconds=seconds)):
+            await manager.async_evaluate()
+    room = manager.status()["rooms"][bath]
+    assert room["last_source"] == ""
+    assert room["state"] == "cleaning"
+    assert room["progress"] == 20
+    for seconds in range(70, 260, 10):
+        with patch("homeassistant.util.dt.now", return_value=now + timedelta(seconds=seconds)):
+            await manager.async_evaluate()
+    assert manager.status()["rooms"][bath]["last_source"] == "external"
+
+
+async def test_forget_durations(hass: HomeAssistant, setup):
+    manager = setup["manager"]
+    bath = setup["areas"]["Badezimmer Klein"]
+    await _run_room(hass, manager, dt_util.now(), "Badezimmer", 3, area=bath)
+    assert manager.status()["rooms"][bath]["samples"] == 1
+    await manager.async_forget_durations([bath])
+    assert manager.status()["rooms"][bath]["samples"] == 0

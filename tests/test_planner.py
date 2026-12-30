@@ -253,3 +253,80 @@ def test_cooldown_waits():
 def test_manual_job_splits_by_mode():
     jobs = manual_job(make_config(), AREAS, ["kuche", "wohnzimmer", "gang_og1"])
     assert [(j.rooms, j.mode) for j in jobs] == [(("kuche", "gang_og1"), "vac_and_mop"), (("wohnzimmer",), "vacuum")]
+
+
+# ------------------------------------------------------------------ cleaning durations
+
+from custom_components.roomflow_vacuum.planner import (  # noqa: E402
+    add_sample,
+    done_threshold,
+    expected_seconds,
+    fit_before_quiet,
+    learned_seconds,
+    next_time_rule_start,
+)
+
+
+def test_samples_median_and_calibration_reset():
+    record = RoomRecord()
+    for seconds in (300, 420, 360, 900, 330, 310):
+        record = add_sample(record, "vac_and_mop", seconds)
+    assert len(record.durations["vac_and_mop"]) == 5
+    value, count = learned_seconds(record, "vac_and_mop")
+    assert (value, count) == (360.0, 5)
+    record = add_sample(record, "vac_and_mop", 240, reset=True)
+    assert learned_seconds(record, "vac_and_mop") == (240.0, 1)
+    assert learned_seconds(record, "vacuum") == (None, 0)
+
+
+def test_manual_duration_and_done_threshold():
+    config = make_config()
+    room = config.rooms["kuche"]
+    record = add_sample(RoomRecord(), "vac_and_mop", 600)
+    assert expected_seconds(room, record, "vac_and_mop") == 600
+    assert done_threshold(room, record, "vac_and_mop", 120) == 480
+    assert done_threshold(room, RoomRecord(), "vac_and_mop", 120) == 120
+    manual = replace(room, duration_minutes=4, done_percent=50)
+    assert expected_seconds(manual, record, "vac_and_mop") == 240
+    assert done_threshold(manual, record, "vac_and_mop", 120) == 120
+    tiny = replace(room, duration_minutes=1, done_percent=10)
+    assert done_threshold(tiny, record, "", 120) == 30
+
+
+def test_job_is_trimmed_before_upcoming_quiet():
+    config = make_config(quiet=[{"id": "nap", "name": "Mittagsschlaf", "kind": "time", "start": "12:00", "end": "14:00"}])
+    rule = config.quiet[0]
+    now = datetime(2026, 11, 25, 11, 30)
+    assert next_time_rule_start(rule, now) == datetime(2026, 11, 25, 12, 0)
+    snap = replace(
+        snapshot(config, now),
+        durations={"kuche": 600.0, "gang_og1": 1000.0, "badezimmerog1": 300.0},
+        upcoming_quiet=((rule, datetime(2026, 11, 25, 12, 0)),),
+    )
+    result = plan(snap)
+    # Kitchen (10 min) fits; the corridor (16:40) would end after 12:00 incl. buffer; the bath (5 min) still fits after the kitchen.
+    assert result.robots["s7"].job.rooms == ("kuche", "badezimmerog1")
+    assert result.rooms["gang_og1"].state == ROOM_QUIET
+    assert result.rooms["gang_og1"].reason == "before_quiet"
+    assert result.rooms["gang_og1"].detail == "Mittagsschlaf"
+
+
+def test_nothing_fits_before_quiet():
+    config = make_config(quiet=[{"id": "nap", "name": "Nap", "kind": "time", "start": "12:00", "end": "14:00"}])
+    now = datetime(2026, 11, 25, 11, 55)
+    snap = replace(snapshot(config, now), upcoming_quiet=((config.quiet[0], datetime(2026, 11, 25, 12, 0)),))
+    result = plan(snap)
+    assert result.robots["s7"].job is None
+    assert result.robots["s7"].state == ROBOT_QUIET
+    assert result.robots["s7"].reason == "before_quiet"
+
+
+def test_quiet_for_other_rooms_does_not_trim():
+    config = make_config(
+        quiet=[{"id": "nap", "name": "Nap", "kind": "time", "start": "12:00", "end": "14:00", "scope": "rooms", "rooms": ["wohnzimmer"]}]
+    )
+    now = datetime(2026, 11, 25, 11, 55)
+    snap = replace(snapshot(config, now), upcoming_quiet=((config.quiet[0], datetime(2026, 11, 25, 12, 0)),))
+    job, dropped = fit_before_quiet(plan(snap).robots["s7"].job, snap)
+    assert job.rooms == ("kuche", "gang_og1", "badezimmerog1")
+    assert dropped == {}

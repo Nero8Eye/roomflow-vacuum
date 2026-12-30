@@ -14,7 +14,18 @@ from .config import ConfigError
 from .const import DOMAIN, PLAN_MODES
 from .manager import RoomFlowVacuumManager
 
-_ACTIONS = ("clean", "skip", "unskip", "mark", "reset", "clean_due", "acknowledge", "plan_mode")
+_ACTIONS = (
+    "clean",
+    "skip",
+    "unskip",
+    "mark",
+    "reset",
+    "clean_due",
+    "acknowledge",
+    "plan_mode",
+    "calibrate",
+    "forget_durations",
+)
 
 
 def _manager(hass: HomeAssistant) -> RoomFlowVacuumManager | None:
@@ -122,6 +133,13 @@ async def ws_action(
             await manager.async_mark_cleaned(areas)
         elif action == "reset":
             await manager.async_reset_rooms(areas)
+        elif action == "calibrate":
+            if len(areas) != 1:
+                connection.send_error(msg["id"], "invalid", "Calibration needs exactly one room")
+                return
+            result["not_started"] = await manager.async_calibrate(areas[0])
+        elif action == "forget_durations":
+            await manager.async_forget_durations(areas)
         elif action == "clean_due":
             result["not_started"] = await manager.async_clean_due(robot_id)
         elif action == "acknowledge":

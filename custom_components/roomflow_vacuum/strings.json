@@ -73,6 +73,9 @@
       },
       "acknowledge": {
         "name": "Acknowledge problem"
+      },
+      "calibrate": {
+        "name": "Calibrate"
       }
     },
     "binary_sensor": {
@@ -153,6 +156,26 @@
         "robot_id": {
           "name": "Robot",
           "description": "Robot id as shown in the panel."
+        }
+      }
+    },
+    "calibrate_room": {
+      "name": "Calibrate room",
+      "description": "Cleans the room on its own and remembers how long it took (replaces learned values).",
+      "fields": {
+        "area_id": {
+          "name": "Room",
+          "description": "Area to calibrate."
+        }
+      }
+    },
+    "forget_durations": {
+      "name": "Forget learned durations",
+      "description": "Deletes the measured cleaning times of the rooms.",
+      "fields": {
+        "area_id": {
+          "name": "Rooms",
+          "description": "Areas whose values are deleted."
         }
       }
     }

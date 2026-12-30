@@ -55,3 +55,18 @@ acknowledge:
       example: robot_1
       selector:
         text:
+
+calibrate_room:
+  fields:
+    area_id:
+      required: true
+      selector:
+        area:
+
+forget_durations:
+  fields:
+    area_id:
+      required: true
+      selector:
+        area:
+          multiple: true

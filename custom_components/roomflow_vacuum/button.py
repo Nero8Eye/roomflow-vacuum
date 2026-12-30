@@ -33,6 +33,7 @@ async def async_setup_entry(
         lambda room_id, name: [
             CleanRoomButton(manager, entry.entry_id, str(room_id), name),
             MarkCleanedButton(manager, entry.entry_id, str(room_id), name),
+            CalibrateButton(manager, entry.entry_id, str(room_id), name),
         ],
     )
     sync_robots = setup_dynamic_entities(
@@ -81,6 +82,19 @@ class MarkCleanedButton(_RoomButton):
 
     async def async_press(self) -> None:
         await self._manager.async_mark_cleaned([self._room_id])
+
+
+class CalibrateButton(_RoomButton):
+    """Cleans the room on its own and remembers how long it took."""
+
+    _attr_translation_key = "calibrate"
+    _attr_icon = "mdi:timer-cog-outline"
+
+    def __init__(self, manager: RoomFlowVacuumManager, entry_id: str, room_id: str, room_name: str) -> None:
+        super().__init__(manager, entry_id, room_id, room_name, "calibrate")
+
+    async def async_press(self) -> None:
+        await self._manager.async_calibrate(self._room_id)
 
 
 class _RobotButton(StatusEntity, ButtonEntity):

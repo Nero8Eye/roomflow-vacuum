@@ -89,6 +89,10 @@ class RoomStateSensor(_RoomEntity, SensorEntity):
             "next_due": room.get("next_due"),
             "free_minutes": room.get("free_minutes"),
             "note": room.get("note"),
+            "expected_minutes": room.get("expected_minutes"),
+            "duration_source": room.get("duration_source"),
+            "samples": room.get("samples"),
+            "progress": room.get("progress"),
         }
 
 
@@ -143,6 +147,7 @@ class RobotStateSensor(StatusEntity, SensorEntity):
             "waiting_rooms": robot.get("waiting_rooms"),
             "job_rooms": job.get("rooms"),
             "job_remaining": job.get("remaining"),
+            "job_eta": job.get("eta"),
             "problem": robot.get("problem"),
             "maintenance": [m["name"] for m in robot.get("maintenance", [])],
         }

@@ -103,6 +103,8 @@ details.off > summary { opacity: .6; }
 .room { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .room .meta { color: var(--muted); font-size: 12.5px; }
 .room .note { font-size: 12.5px; color: var(--warn); }
+.progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--accent); transition: width .5s; }
 
 .log { list-style: none; margin: 6px 0 0; padding: 0; max-height: 220px; overflow: auto; }
 .log li { display: grid; grid-template-columns: 110px 1fr; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; }

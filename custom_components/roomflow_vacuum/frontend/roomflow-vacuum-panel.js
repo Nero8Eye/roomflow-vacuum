@@ -23,7 +23,7 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 function defaultRoom() {
   return {
     enabled: false, robot_id: "", robot_room: "", interval_days: 1, weekdays: [...ALL_DAYS], mode: "",
-    order: 0, presence: null, empty_minutes: null, note: "",
+    order: 0, presence: null, empty_minutes: null, note: "", duration_minutes: null, done_percent: 80,
   };
 }
 
@@ -171,8 +171,8 @@ class RoomFlowVacuumPanel extends HTMLElement {
       const result = await this._hass.callWS({ type: "roomflow_vacuum/action", action, ...params });
       if (result && Array.isArray(result.not_started) && result.not_started.length) {
         this._toast(this._t("notStarted", { rooms: result.not_started.map((a) => this._areaName(a)).join(", ") }), true);
-      } else if (action === "clean" || action === "clean_due") {
-        const rooms = action === "clean" ? params.area_ids : (this._status.robots[params.robot_id] || {}).due_rooms || [];
+      } else if (action === "clean" || action === "clean_due" || action === "calibrate") {
+        const rooms = action === "clean_due" ? (this._status.robots[params.robot_id] || {}).due_rooms || [] : params.area_ids;
         this._toast(this._t("started", { rooms: rooms.map((a) => this._areaName(a)).join(", ") }));
       }
       this._status = await this._hass.callWS({ type: "roomflow_vacuum/status" });
@@ -436,6 +436,8 @@ class RoomFlowVacuumPanel extends HTMLElement {
                 ? ` (${t("remaining")}: ${job.remaining.map((a) => this._areaName(a)).join(", ")})`
                 : "",
               job.attempts > 1 ? ` · ${t("attempt", { n: job.attempts })}` : "",
+              job.calibration ? ` · ${t("calibrating")}` : "",
+              job.eta ? ` · ${t("eta", { time: this._clock(job.eta) })}` : "",
             )
           : null,
         (live.maintenance || []).length
@@ -491,6 +493,7 @@ class RoomFlowVacuumPanel extends HTMLElement {
       reason: entry.reason ? t(`reason.${entry.reason}`) : "",
       rule: entry.rule || "",
       map: entry.map || "",
+      minutes: entry.minutes ?? "",
     };
     return h(
       "li",
@@ -498,6 +501,73 @@ class RoomFlowVacuumPanel extends HTMLElement {
       h("time", {}, time.toLocaleString(this._hass.language, { weekday: "short", hour: "2-digit", minute: "2-digit" })),
       h("span", {}, t(`logCode.${entry.code}`, params)),
     );
+  }
+
+  _reasonText(room) {
+    const t = this._t;
+    if (room.reason === "before_quiet") return t("reason.before_quiet", { rule: room.detail || "" });
+    const text = t(`reason.${room.reason}`);
+    return text === `reason.${room.reason}` ? room.reason : text;
+  }
+
+  _minutesText(minutes) {
+    const total = Math.round(minutes * 60);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return s ? `${m}:${String(s).padStart(2, "0")} min` : `${m} min`;
+  }
+
+  _clock(iso) {
+    return new Date(iso).toLocaleTimeString(this._hass.language, { hour: "2-digit", minute: "2-digit" });
+  }
+
+  _durationSection(areaId, room) {
+    const t = this._t;
+    const live = this._status.rooms?.[areaId];
+    const learned = live && live.learned_minutes
+      ? t("learnedInfo", { time: this._minutesText(live.learned_minutes), n: live.samples, mode: live.mode || t("modeUnknown") })
+      : t("notLearned");
+    const saved = !!JSON.parse(this._baseline).rooms?.[areaId]?.enabled;
+    return [
+      h("h3", {}, t("duration")),
+      h("p", { class: "hint" }, learned),
+      h(
+        "div",
+        { class: "grid2" },
+        this._field(
+          t("durationManual"),
+          this._number(room.duration_minutes, (v) => this._setRoom(areaId, { duration_minutes: v }, { rerender: false }), 1, 240, true),
+          t("durationManualHint"),
+        ),
+        this._field(
+          t("donePercent"),
+          this._number(room.done_percent, (v) => this._setRoom(areaId, { done_percent: v }, { rerender: false }), 10, 100),
+          t("donePercentHint"),
+        ),
+      ),
+      h(
+        "div",
+        { class: "actions" },
+        h(
+          "button",
+          { disabled: !saved, title: saved ? "" : t("calibrateSaveFirst"), onclick: () => this._action("calibrate", { area_ids: [areaId] }) },
+          t("calibrate"),
+        ),
+        live && live.samples
+          ? h(
+              "button",
+              {
+                class: "danger",
+                onclick: () => {
+                  if (confirm(t("confirmForget"))) this._action("forget_durations", { area_ids: [areaId] });
+                },
+              },
+              t("forgetDurations"),
+            )
+          : null,
+      ),
+      h("p", { class: "hint" }, saved ? t("calibrateHint") : t("calibrateSaveFirst")),
+    ];
   }
 
   _roomCard(areaId, room) {
@@ -513,7 +583,13 @@ class RoomFlowVacuumPanel extends HTMLElement {
       "div",
       { class: "room" },
       h("div", { class: "head" }, h("b", { class: "grow" }, room.name), this._pill(room.state, t(`room.${room.state}`))),
-      room.reason ? h("small", {}, t(`reason.${room.reason}`) === `reason.${room.reason}` ? room.reason : t(`reason.${room.reason}`)) : null,
+      room.reason ? h("small", {}, this._reasonText(room)) : null,
+      room.state === "cleaning" && room.progress !== null && room.progress !== undefined
+        ? h("div", { class: "progress" }, h("span", { style: `width:${room.progress}%` }))
+        : null,
+      room.expected_minutes
+        ? h("div", { class: "meta" }, `${t("duration")}: ≈ ${this._minutesText(room.expected_minutes)}${room.duration_source ? ` (${t(`durationSource.${room.duration_source}`)})` : ""}`)
+        : null,
       h("div", { class: "meta" }, `${t("lastCleaned")}: ${this._relDay(room.last_cleaned)}${source}`),
       room.state !== "due" && room.next_due ? h("div", { class: "meta" }, `${t("nextDue")}: ${this._relDay(room.next_due, true)}`) : null,
       presence ? h("div", { class: "meta" }, presence) : null,
@@ -624,6 +700,7 @@ class RoomFlowVacuumPanel extends HTMLElement {
         ),
       ),
       custom ? this._presenceAdder(areaId, room) : null,
+      ...this._durationSection(areaId, room),
       this._field(t("note"), this._text(room.note, (v) => this._setRoom(areaId, { note: v }, { rerender: false }), t("notePlaceholder"))),
     ];
     return this._details(`room:${areaId}`, summary, body, room.enabled ? "" : "off");

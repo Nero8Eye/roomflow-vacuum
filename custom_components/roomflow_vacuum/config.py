@@ -9,6 +9,7 @@ from typing import Any
 from .const import (
     CONFIG_VERSION,
     DEFAULT_ABORT_SECONDS,
+    DEFAULT_DONE_PERCENT,
     DEFAULT_EMPTY_MINUTES,
     DEFAULT_GRACE_MINUTES,
     DEFAULT_LEAD_MINUTES,
@@ -105,6 +106,8 @@ class Room:
     presence: tuple[str, ...] | None = None  # None uses the presence sensors found in the area
     empty_minutes: int | None = None
     note: str = ""
+    duration_minutes: int | None = None  # fixed cleaning duration; None uses the learned one
+    done_percent: int = DEFAULT_DONE_PERCENT  # share of the duration after which the room counts as cleaned
 
 
 @dataclass(frozen=True)
@@ -282,6 +285,7 @@ def _normalize_room(raw: Any) -> dict[str, Any]:
         raw = {}
     presence = raw.get("presence")
     empty = raw.get("empty_minutes")
+    duration = raw.get("duration_minutes")
     return {
         "enabled": _bool(raw.get("enabled"), False),
         "robot_id": _str(raw.get("robot_id"), max_len=64),
@@ -293,6 +297,8 @@ def _normalize_room(raw: Any) -> dict[str, Any]:
         "presence": None if presence is None else list(_entities(presence, ("binary_sensor", "input_boolean"))),
         "empty_minutes": None if empty in (None, "") else _int(empty, DEFAULT_EMPTY_MINUTES, 0, 240),
         "note": _str(raw.get("note"), max_len=200),
+        "duration_minutes": None if duration in (None, "", 0) else _int(duration, 10, 1, 240),
+        "done_percent": _int(raw.get("done_percent"), DEFAULT_DONE_PERCENT, 10, 100),
     }
 
 
@@ -420,6 +426,8 @@ def build_config(user: dict[str, Any]) -> Config:
             presence=None if raw["presence"] is None else tuple(raw["presence"]),
             empty_minutes=raw["empty_minutes"],
             note=raw["note"],
+            duration_minutes=raw.get("duration_minutes"),
+            done_percent=raw.get("done_percent", DEFAULT_DONE_PERCENT),
         )
         for area_id, raw in user.get("rooms", {}).items()
     }
